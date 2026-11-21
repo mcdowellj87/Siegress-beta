@@ -450,8 +450,41 @@ export function createColliderSystem({
     lastSupportTag = '';
   }
 
+  const projectileMin=new THREE.Vector3(),projectileMax=new THREE.Vector3(),projectileEnd=new THREE.Vector3(),projectileBox=new THREE.Box3(),projectilePoint=new THREE.Vector3();
+  function projectileBlockerDistance(ray,distance,radius=0){
+    ray.at(distance,projectileEnd);projectileMin.copy(ray.origin).min(projectileEnd);projectileMax.copy(ray.origin).max(projectileEnd);projectileMin.addScalar(-radius);projectileMax.addScalar(radius);
+    let nearest=Infinity;
+    for(const id of queryNearby(projectileMin,projectileMax)){
+      const c=colliders[id];
+      if(c.type==='cap'){projectileBox.min.copy(c.a).min(c.b).addScalar(-c.r);projectileBox.max.copy(c.a).max(c.b).addScalar(c.r);}
+      else if(c.type==='wall-seg'){projectileBox.min.set(Math.min(c.a.x,c.b.x)-c.halfWidth,c.minY,Math.min(c.a.z,c.b.z)-c.halfWidth);projectileBox.max.set(Math.max(c.a.x,c.b.x)+c.halfWidth,c.maxY,Math.max(c.a.z,c.b.z)+c.halfWidth);}
+      else if(c.type==='mushroom-cap'){
+        // Follow the cap's actual dome, so firing from its surface is unobstructed.
+        for(let i=0,n=Math.max(1,Math.ceil(distance/.1));i<=n;i++){
+          const t=distance*i/n;ray.at(t,projectilePoint);if(projectilePoint.y<c.center.y-radius||projectilePoint.y>c.center.y+c.height+radius)continue;
+          const dx=projectilePoint.x-c.center.x,dz=projectilePoint.z-c.center.z,r=c.radialProfile?sampleMushroomRadius(c.radialProfile,Math.atan2(dz,dx))+radius:c.radius+radius;
+          const radial=(dx*dx+dz*dz)/(r*r);if(radial<=1&&projectilePoint.y<=c.center.y+c.height*Math.sqrt(1-radial)+radius){nearest=Math.min(nearest,t);break;}
+        }continue;
+      }
+      else if(c.min&&c.max){projectileBox.set(c.min,c.max);}else continue;
+      projectileBox.expandByScalar(radius);
+      if(projectileBox.containsPoint(ray.origin)){nearest=0;continue;}
+      if(ray.intersectBox(projectileBox,projectilePoint)){const d=projectilePoint.distanceTo(ray.origin);if(d<=distance)nearest=Math.min(nearest,d);}
+    }
+    // Sample only this short swept segment; bisect its first terrain crossing.
+    let previous=0;const steps=Math.max(1,Math.ceil(distance/.2));
+    for(let i=0;i<=steps;i++){
+      const t=distance*i/steps;ray.at(t,projectilePoint);
+      if(projectilePoint.y-radius<=Math.max(heightAtWorld(projectilePoint.x,projectilePoint.z),getSeaLevel())){
+        let lo=previous,hi=t;for(let j=0;j<6;j++){const mid=(lo+hi)/2;ray.at(mid,projectilePoint);if(projectilePoint.y-radius<=Math.max(heightAtWorld(projectilePoint.x,projectilePoint.z),getSeaLevel()))hi=mid;else lo=mid;}
+        nearest=Math.min(nearest,hi);break;
+      }previous=t;
+    }
+    return nearest;
+  }
   return {
     colliders,
+    projectileBlockerDistance,
     clear,
     rebuildGrid: rebuildColliderGrid,
     resolvePlayerCollisions,

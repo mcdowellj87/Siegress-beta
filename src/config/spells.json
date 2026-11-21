@@ -1,0 +1,43 @@
+{
+  "_units": "Psi and damage values are fractions: 0.10 = 10%. Distances are game world units unless named otherwise. Times are seconds.",
+  "casting": {
+    "criticalThreshold": 0.6,
+    "startingPsi": 0.6,
+    "psiFillSeconds": 90,
+    "regulationSeconds": 3.4,
+    "aimDistance": 20,
+    "legacySurfaceLossLimit": 0.05
+  },
+  "alpha": {
+    "psiCost": 0.1,
+    "damageFraction": 0.25,
+    "damageRadius": 0.12,
+    "cooldownSeconds": 0.5,
+    "projectileSpeed": 12,
+    "range": 36,
+    "orbRadius": 0.19,
+    "maxActiveProjectiles": 6
+  },
+  "beta": {
+    "psiCost": 0.025,
+    "drainIntervalSeconds": 0.5,
+    "shotsPerSecond": 10,
+    "projectileSpeed": 65,
+    "range": 8,
+    "spreadHalfAngleDegrees": 3.5,
+    "damageRadius": 0.07,
+    "surfaceLossToKill": 0.1
+  },
+  "gamma": {
+    "psiCost": 0.4,
+    "damageFraction": 0.5,
+    "cooldownSeconds": 1,
+    "maxRangeMeters": 20,
+    "effectScaleMultiplier": 0.2,
+    "impactRadiusMultiplier": 0.6,
+    "releaseDelaySeconds": 0.3,
+    "impactDelaySeconds": 0.48,
+    "durationSeconds": 1.25,
+    "arcVisibleSeconds": 0.85
+  }
+}

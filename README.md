@@ -1,34 +1,29 @@
 # Siegress Beta
 
-An illustrated exploration game featuring painted 3D characters, psionic combat, and proximity music.
-
 Play: https://mcdowellj87.github.io/Siegress-beta/
 
 GitHub Pages deploys automatically when `main` is updated.
 
-## Run locally
+Run with Node.js 22.12+ (`npm ci`, then `npm run dev -- --port 5187`).
 
-Install Node.js 22.12 or newer, then run:
+## Psychic strikes
 
-```sh
-npm ci
-npm run dev -- --port 5187
-```
+A living loaded monster and at least 60% psi are required to enter aiming mode or fire any spell. Casting mode closes immediately if either condition stops being true. Beta stops emitting as soon as psi drops below this threshold. F enters/leaves aiming mode. Select Alpha, Beta, or Gamma with 1, 2, or 3; Space fires the selected spell. Hold Space for Beta. There are no direct spell shortcuts. Press Q to restore and spawn a fresh Muffin Man about six meters ahead on nearby dry ground for testing, and automatically enter casting mode when psi is critical.
 
-Open http://127.0.0.1:5187/.
+- Alpha: fractal Cherenkov orb; 10% psi per launch, 0.5-second cooldown, 0.12-radius localized chunk. Each ordinary damaging hit contributes 25% lethal damage (one-half of Gamma). All 21 solid orbs participate in collision.
+- Beta: cone-spread 3D chevrons, 10 per second with an 8-meter maximum range; 2.5% psi per 500 ms of cumulative held firing, 0.07 puncture radius. Firing stops when psi is insufficient.
+- Gamma: existing lightning attack, timing, cooldown, critical-charge requirement and 40% discharge-on-hit behavior.
 
-## Build
+Muffin Man retains the optimized torso-linked skeleton and painted texture. Damage removes real animated triangles; bone regions and connectivity determine severed parts. Head/leg loss is fatal. Beta-only damage requires 10% original surface-area loss; Alpha contributes fixed strike damage; Gamma contributes 50% per successful hit. Mixed spell damage combines toward the same lethal budget. Resummoning and respawning restore the original mesh. Gamma retains its existing two-hit kill rule.
 
-```sh
-npm run build
-```
+Xbox-style controller: X aims, right bumper cycles spells, A fires (hold for Beta), Y regulates, B exits aiming. WASD / Shift movement and R regulation are unchanged.
 
-The browser build is written to `dist/`. See [DESKTOP.md](DESKTOP.md) for desktop packaging.
+`npm run build` builds the browser version; `npm run desktop:build` builds the desktop version. See DESKTOP.md for packaging.
 
-Runtime artwork, audio, the optimized Muffin Man GLB, and its Draco decoder are included. Generated builds, dependencies, local hosting settings, and retired experiments are excluded.
+## Editing spell balance
 
-## Controls
+Edit `src/config/spells.json` to tune spell costs, damage, radii, range, projectile speed, spread, firing rate, cooldowns, Gamma timings, the critical threshold, and starting psi. Alpha, Beta, and Gamma have independent values.
 
-WASD to move, Shift to sprint, R to regulate, F for casting mode, Space to cast. Tab opens the developer console.
+Psi/damage fractions use 0–1 (`0.10` means 10%). Times are seconds; range, speed and radii use game world units except Gamma's existing scaled `maxRangeMeters`. Beta's `psiCost` is charged once per `drainIntervalSeconds`, not per projectile. `damageFraction` is damage per ordinary connected strike; Beta instead uses `surfaceLossToKill`.
 
-Original game artwork and audio belong to their respective creators. Included third-party libraries retain their license notices. No open-source license is granted for the original game or artwork.
+The local development server reloads when the JSON changes. Rebuild browser/desktop distributions after edits intended for those builds. The HUD reads the same JSON. Invalid values are reported at startup.

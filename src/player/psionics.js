@@ -1,6 +1,7 @@
-const DEFAULT_THRESHOLD = 0.60;
-const DEFAULT_FILL_SECONDS = 90;
-const DEFAULT_REGULATION_SECONDS = 3.4;
+import {SPELL_CONFIG} from '../config/spells.js';
+const DEFAULT_THRESHOLD = SPELL_CONFIG.casting.criticalThreshold;
+const DEFAULT_FILL_SECONDS = SPELL_CONFIG.casting.psiFillSeconds;
+const DEFAULT_REGULATION_SECONDS = SPELL_CONFIG.casting.regulationSeconds;
 
 export function createPsionicSystem({
   rootEl,
@@ -9,12 +10,13 @@ export function createPsionicSystem({
   cameraSystem,
   monsterSystem,
   threshold = DEFAULT_THRESHOLD,
+  startingCriticality = 0,
   fillSeconds = DEFAULT_FILL_SECONDS,
   regulationSeconds = DEFAULT_REGULATION_SECONDS
 }) {
   let godMode = false;
-  let followUpStrike = false;
-  let criticality = 0;
+  const initialCriticality = Math.max(0, Math.min(1, Number(startingCriticality) || 0));
+  let criticality = initialCriticality;
   let regulating = false;
   let regulationTimer = 0;
   let regulationStartCriticality = 0;
@@ -32,7 +34,6 @@ export function createPsionicSystem({
   }
 
   function setCriticality(value) {
-    followUpStrike = false;
     if (godMode) { criticality = threshold; render(); return; }
     criticality = Math.max(0, Math.min(1, Number(value) || 0));
     render();
@@ -40,7 +41,6 @@ export function createPsionicSystem({
 
   function startRegulation() {
     if (godMode || regulating || criticality <= 0.005) return false;
-    followUpStrike = false;
     regulating = true;
     regulationTimer = regulationSeconds;
     regulationStartCriticality = criticality;
@@ -77,10 +77,9 @@ export function createPsionicSystem({
   }
 
   function reset() {
-    followUpStrike = false;
     cancelRegulation();
     monsterSystem.setMushroomLureActive(false);
-    criticality = godMode ? threshold : 0;
+    criticality = godMode ? threshold : initialCriticality;
     render();
   }
 
@@ -110,8 +109,7 @@ export function createPsionicSystem({
     toggleGodMode() {
       cancelRegulation();
       godMode = !godMode;
-      followUpStrike = false;
-      if (godMode) criticality = threshold;
+        if (godMode) criticality = threshold;
       render();
       return godMode;
     },
@@ -121,19 +119,21 @@ export function createPsionicSystem({
     startRegulation,
     toggleRegulation,
     setCriticality,
-    dischargeStrike() {
-      // A critical charge permits a follow-up after the first hit spends psi.
-      // Consuming that follow-up ends the pair; passive refill cannot grant extras.
-      const grantFollowUp = !followUpStrike && criticality >= threshold;
-      setCriticality(criticality - 0.40);
-      followUpStrike = !godMode && grantFollowUp && criticality > 0;
+    spendPsi(amount) {
+      if(regulating||!Number.isFinite(amount)||amount<=0)return false;
+      if(godMode)return true;
+      if(criticality+1e-9<threshold||criticality+1e-9<amount)return false;
+      criticality=Math.max(0,criticality-amount);render();return true;
     },
-    get canCastStrike() { return godMode || criticality >= threshold || followUpStrike; },
+    dischargeStrike() {
+      setCriticality(criticality - SPELL_CONFIG.gamma.psiCost);
+    },
+    get canCastStrike() { return godMode || criticality + 1e-9 >= threshold; },
     get criticality() {
       return criticality;
     },
     get isCritical() {
-      return criticality >= threshold;
+      return criticality + 1e-9 >= threshold;
     },
     get isRegulating() {
       return regulating;

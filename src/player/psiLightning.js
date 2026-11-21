@@ -1,9 +1,10 @@
+import {SPELL_CONFIG} from '../config/spells.js';
 import * as THREE from '../../vendor/three.module.js';
 import { findPsiGroundTarget } from './psiAim.js';
 
 // Solid, faceted energy volumes: the attack retains depth from every camera angle.
-export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem, heightAtWorld, scale, handEl, maxRangeMeters = 20, isValidGround = () => true, onImpact = () => {}, onRelease = () => {}, getGroundMesh = () => null }) {
-  const effectScale = scale * 0.2;
+export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem, heightAtWorld, scale, handEl, maxRangeMeters = SPELL_CONFIG.gamma.maxRangeMeters, isValidGround = () => true, onImpact = () => {}, onRelease = () => {}, getGroundMesh = () => null }) {
+  const effectScale = scale * SPELL_CONFIG.gamma.effectScaleMultiplier;
   const reticleSegments = 128;
   const root = new THREE.Group();
   scene.add(root);
@@ -30,7 +31,7 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
       }`
   });
   const cyan = new THREE.MeshBasicMaterial({ color: 0x66d5f0, fog: false });
-  const cooldownSeconds = 1.0;
+  const cooldownSeconds = SPELL_CONFIG.gamma.cooldownSeconds;
   let cooldownRemaining = 0;
   let aiming = false;
   let impacted = false;
@@ -178,7 +179,7 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
     for (let i = 0; i < 9; i++) {
       const angle = i * Math.PI * 2 / 9 + Math.sin(i * 2.3) * 0.15;
       const dir = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-      const ejectaScale = effectScale * 0.6;
+      const ejectaScale = effectScale * SPELL_CONFIG.gamma.impactRadiusMultiplier;
       const height = ejectaScale * (0.72 + (i % 3) * 0.30 + Math.sin(i * 1.7) * 0.12);
       // A broad outward rise with a restrained inward turn at the tip.
       const pts = [
@@ -218,7 +219,7 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
   }
 
   function cast() {
-    if (!aiming || casting || cooldownRemaining > 0 || psionicSystem.isRegulating || !(psionicSystem.canCastStrike ?? psionicSystem.isCritical)) return false;
+    if (!aiming || casting || cooldownRemaining > 0 || psionicSystem.isRegulating || !psionicSystem.isCritical) return false;
     const target = getTarget();
     if (!target) return false;
     // Commit the point shown by the reticle, before switching camera or winding up.
@@ -239,23 +240,23 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
     if (!casting) return;
     elapsed += dt;
     handEl.style.transform = `translateY(${Math.max(0, 1 - elapsed / 0.22) * 100}px) rotate(${-Math.sin(Math.min(1, elapsed / 0.7) * Math.PI) * 6}deg)`;
-    if (!released && elapsed >= 0.3) release();
-    const impactAge = elapsed - 0.48;
+    if (!released && elapsed >= SPELL_CONFIG.gamma.releaseDelaySeconds) release();
+    const impactAge = elapsed - SPELL_CONFIG.gamma.impactDelaySeconds;
     if (released && impactAge >= 0 && !impacted) {
       impacted = true;
-      onImpact(impact.clone(), effectScale * 0.6);
+      onImpact(impact.clone(), effectScale * SPELL_CONFIG.gamma.impactRadiusMultiplier);
     }
     for (const mesh of tendrils) {
       mesh.visible = impactAge > 0;
       const growth = Math.min(1, Math.max(0.01, impactAge / 0.2));
-      const fade = Math.min(1, Math.max(0, (1.25 - elapsed) / 0.55));
+      const fade = Math.min(1, Math.max(0, (SPELL_CONFIG.gamma.durationSeconds - elapsed) / 0.55));
       mesh.scale.set(growth * fade, growth * fade, growth * fade);
       mesh.rotation.y = Math.sin(impactAge * 6) * 0.15;
     }
     // Only the two arc meshes disappear; ejecta persists briefly at the grounded impact.
     const arcs = root.children.filter(c => c.isMesh).slice(0, 2);
-    for (const mesh of arcs) mesh.visible = elapsed < 0.85;
-    if (elapsed >= 1.25) {
+    for (const mesh of arcs) mesh.visible = elapsed < SPELL_CONFIG.gamma.arcVisibleSeconds;
+    if (elapsed >= SPELL_CONFIG.gamma.durationSeconds) {
       casting = false; clear(); handEl.style.transform = 'none';
       // Finishing a strike never toggles the player's chosen aiming mode.
       // Low psi blocks the next cast, but F/R still control leaving this mode.

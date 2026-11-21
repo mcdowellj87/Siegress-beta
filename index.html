@@ -22,6 +22,8 @@
     }
 
     #hint {
+      max-width: max(180px, min(420px, calc(100vw - 380px)));
+      white-space: normal;
       position: fixed;
       left: 12px;
       top: 12px;
@@ -32,8 +34,10 @@
       border-radius: 10px;
       user-select: none;
       pointer-events: none;
-      white-space: pre;
     }
+
+    @media(max-width:600px){#hint{top:78px;max-width:calc(100vw - 44px);}}
+    #spellHud{box-sizing:border-box;max-width:calc(100vw - 24px);}
 
     #playerSpeedometer {
       position: fixed;
@@ -685,9 +689,11 @@
   </style>
   <script src="./src/ui/cutscenes/megaFutureIntro.js"></script>
   <img id="psiLightningHand" src="./assets/ui/psi-lightning-hand.png" alt="" hidden style="position:fixed;left:0;bottom:-2vh;width:min(100vw,1100px);pointer-events:none;z-index:35;transform-origin:25% 100%" />
-  <div id="monsterHealth" role="meter" aria-label="Monster hit points" aria-valuemin="0" aria-valuemax="2" style="display:none;position:fixed;transform:translate(-50%,-100%);z-index:60;background:#17121dcc;padding:10px 18px;border:1px solid #78657e;border-radius:6px;color:white;font:14px system-ui;pointer-events:none">MONSTER <span id="monsterHealthValue">2 / 2 HP</span><div style="height:6px;width:160px;background:#342735;margin-top:6px"><div id="monsterHealthFill" style="height:100%;width:100%;background:#d64768"></div></div></div>
+  <div id="monsterHealth" role="meter" aria-label="Monster integrity" aria-valuemin="0" aria-valuemax="100" style="display:none;position:fixed;transform:translate(-50%,-100%);z-index:60;background:#17121dcc;padding:10px 18px;border:1px solid #78657e;border-radius:6px;color:white;font:14px system-ui;pointer-events:none">MONSTER <span id="monsterHealthValue">100% integrity</span><div style="height:6px;width:160px;background:#342735;margin-top:6px"><div id="monsterHealthFill" style="height:100%;width:100%;background:#d64768"></div></div></div>
   <div id="psiCooldown" role="progressbar" aria-label="Psionic strike cooldown" aria-valuemin="0" aria-valuemax="100" style="display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:60;padding:10px 14px;background:#17121dcc;border:1px solid #77cce2;border-radius:6px;color:#77cce2;font:13px system-ui;pointer-events:none">STRIKE COOLDOWN <span id="psiCooldownTime"></span><div style="height:5px;width:180px;background:#25323e;margin-top:7px"><div id="psiCooldownFill" style="height:100%;background:#77cce2"></div></div></div>
-  <div id="hint">Click to lock • WASD move • Shift sprint • R regulate • F casting mode • Space cast (critical psi)</div>
+  <div id="spellHud" style="position:fixed;left:12px;bottom:12px;z-index:30;color:#bdeaff;background:#07131bcc;padding:8px 10px;border-radius:8px;font:12px system-ui;pointer-events:none">F to aim · 1 Alpha / 2 Beta / 3 Gamma</div>
+  <div id="spellReticle" style="display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border:1px solid #bdeaff;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none"></div>
+  <div id="hint">Click to lock • WASD move • Shift sprint • R regulate • F aim • 1 Alpha / 2 Beta / 3 Gamma • Space fire • Q spawn monster</div>
   <div id="controllerHint" hidden style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;color:#d9ffff;background:#17121dcc;padding:8px 12px;font:12px system-ui;pointer-events:none">Left stick: move · Right stick: look · L3: run · A: cast · X: casting · Y: regulate · B: exit · Start: start/restart</div>
   <div id="playerSpeedometer" aria-label="Player speed" hidden>
     PLAYER SPEED <span id="playerSpeedValue">0.0</span> m/s
@@ -757,6 +763,9 @@
     import { createPlayerAvatarSystem } from './src/actors/prism.js';
     import { createWorldCelShading } from './src/world/celShading.js';
     import { createPsiLightning } from './src/player/psiLightning.js';
+    import { SPELL_CONFIG,formatPercent } from './src/config/spells.js';
+    import { createSpellcasting } from './src/player/spellcasting.js';
+    import { createPsychicProjectiles } from './src/player/spells/projectiles.js';
     import { createPsionicSystem } from './src/player/psionics.js';
     import { smoothMushroomGround } from './src/world/mushroomGround.js';
     import { createTrackedRobotSystem } from './src/actors/trackedRobot.js';
@@ -1475,11 +1484,13 @@
       }
       if (deathActive) { if (action === 'start' || action === 'cast') respawn(); return; }
       if (action === 'exit') {
-        if (psiLightning.isAiming) psiLightning.cancel();
+        if (spellcasting.isAiming) spellcasting.cancel();
         else if (psionicSystem.isRegulating) psionicSystem.cancelRegulation();
         return;
       }
-      const code = { cast: 'Space', casting: 'KeyF', regulate: 'KeyR' }[action];
+      if(action==='cast'){spellcasting.press();return;}
+      if(action==='spellNext'){const names=['alpha','beta','gamma'];spellcasting.select(names[(names.indexOf(spellcasting.selected)+1)%3]);return;}
+      const code = { casting: 'KeyF', regulate: 'KeyR' }[action];
       if (code) {
         window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
         window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
@@ -1514,7 +1525,7 @@
         superflea: () => {
           // Ensure avatar exists even if ./assets/ is missing
           playerAvatarSystem.ensureReady();
-          if (!psionicSystem.isRegulating && !psiLightning.isAiming) cameraSystem.toggleViewMode();
+          if (!psionicSystem.isRegulating && !spellcasting.isAiming) cameraSystem.toggleViewMode();
         },
         gettingold: () => {
           SUN_ARC_DURATION_S = (SUN_ARC_DURATION_S === SUN_ARC_DURATION_FAST_S)
@@ -1565,10 +1576,10 @@
       }
       if (gameplayActive()) {
         if (psionicSystem.isGodMode) {
-          document.getElementById('hint').textContent = 'Godmode: psi is fixed at 60%; regulation is disabled.';
+          document.getElementById('hint').textContent = `Godmode: psi is fixed at ${formatPercent(SPELL_CONFIG.casting.criticalThreshold)}; regulation is disabled.`;
           return;
         }
-        if (psiLightning.isAiming) psiLightning.cancel();
+        if (spellcasting.isAiming) spellcasting.cancel();
         psionicSystem.toggleRegulation();
       }
     }, { capture: true });
@@ -2301,7 +2312,7 @@
     requestPlayerWalkCycle = () => playerAvatarSystem.requestWalkCycle();
 
     const monsterSystem = createMonsterSystem({
-      modelFactory: () => createMonsterModelVisual({height:MONSTER_HEIGHT}),
+      modelFactory: () => createMonsterModelVisual({height:MONSTER_HEIGHT,scene,camera,heightAtWorld}),
       playerRunSpeed: SPEED_SPRINT,
       worldUnitsPerMeter: 1, // Terrain coordinates are meters; model scale is visual only.
       getSlopeSpeedMultiplier: slopeSpeedMultiplierAt,
@@ -2347,6 +2358,7 @@
     window.__mfMonsterMusicState = () => monsterProximityMusic.state;
 
     const psionicSystem = createPsionicSystem({
+      startingCriticality: SPELL_CONFIG.casting.startingPsi, // Testing: ready to cast on a fresh start or respawn.
       rootEl: document.getElementById('psionicHud'),
       fillEl: document.getElementById('psionicFill'),
       valueEl: document.getElementById('psionicValue'),
@@ -2369,25 +2381,47 @@
       isValidGround: (x, z) => !!heights && Math.abs(x) < halfW && Math.abs(z) < halfH,
       scale: PLAYER_SCALE, handEl: document.getElementById('psiLightningHand')
     });
-    addEventListener('keydown', (e) => {
-      if (!['KeyF', 'Space'].includes(e.code) || e.repeat || !gameplayActive() || deathActive) return;
-      e.preventDefault();
-      if (e.code === 'KeyF') {
-        if (psionicSystem.isRegulating) psionicSystem.cancelRegulation();
-        const entered = psiLightning.toggleAiming();
-        if (!entered && !psionicSystem.isCritical) document.getElementById('hint').textContent = 'Casting mode requires at least 60% psi.';
-      }
-      else {
-        const fired = psiLightning.cast();
-        const hint = document.getElementById('hint');
-        if (!fired && hint) {
-          hint.textContent = !psiLightning.isAiming ? 'Press F to enter casting mode.'
-            : !psionicSystem.canCastStrike ? 'Recharge to 60% psi before another strike.'
-            : psiLightning.isCasting || psiLightning.cooldownRemaining > 0 ? 'Strike is cooling down.'
-            : 'Aim at ground within 20 meters to cast.';
-        }
-      }
+    let spellFrame=0,cachedAimFrame=-1,cachedAim=null;
+    const spellAimRay=new THREE.Raycaster(),spellAimPoint=new THREE.Vector3(),spellAimForward=new THREE.Vector3();
+    function getSpellAim(){
+      if(cachedAimFrame===spellFrame)return cachedAim;cachedAimFrame=spellFrame;
+      camera.updateWorldMatrix(true,false);spellAimRay.setFromCamera(new THREE.Vector2(0,0),camera);
+      const origin=new THREE.Vector3(playerPos.x,playerPos.y-PLAYER_EYE_HEIGHT+BASE_EYE_HEIGHT*.8,playerPos.z);
+      const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);origin.addScaledVector(right,.2);
+      spellAimRay.ray.at(SPELL_CONFIG.casting.aimDistance,spellAimPoint);
+      // Converge on actual crosshair geometry when there is a closer target.
+      const cover=colliderSystem.projectileBlockerDistance(spellAimRay.ray,SPELL_CONFIG.casting.aimDistance);let nearest=Number.isFinite(cover)?cover:SPELL_CONFIG.casting.aimDistance;
+      for(const surface of monsterSystem.damageSurfaces){const hit=surface.raycastSegment(spellAimRay.ray,nearest);if(hit)nearest=hit.distance;}
+      spellAimRay.ray.at(nearest,spellAimPoint);spellAimForward.subVectors(spellAimPoint,origin).normalize();
+      return cachedAim={start:origin,direction:spellAimForward.clone(),power:1};
+    }
+    const psychicProjectiles=createPsychicProjectiles({scene,getAim:getSpellAim,
+      getSurfaces:()=>monsterSystem.damageSurfaces,
+      spendPsi:cost=>monsterSystem.isPresent&&psionicSystem.spendPsi(cost),
+      canFire:()=>monsterSystem.isPresent&&psionicSystem.isCritical&&!psionicSystem.isRegulating,
+      getBlockerDistance:(ray,distance,radius)=>colliderSystem.projectileBlockerDistance(ray,distance,radius),
+      onImpact:(point,direction,kind,power)=>{if(monsterSystem.applyPsychicDamage([{point,direction,kind,power}]))monsterHealthTimer=3;},
+      onBetaImpacts:hits=>{if(monsterSystem.applyPsychicDamage(hits))monsterHealthTimer=3;}
     });
+    const spellcasting=createSpellcasting({gamma:psiLightning,projectiles:psychicProjectiles,psi:psionicSystem,cameraSystem,hasMonster:()=>monsterSystem.isPresent,onHint:text=>{document.getElementById('hint').textContent=text;}});
+    addEventListener('keydown',e=>{
+      if(!['KeyF','Space','Digit1','Digit2','Digit3'].includes(e.code)||e.repeat||!gameplayActive()||deathActive||document.getElementById('devConsole').style.display==='block')return;
+      e.preventDefault();
+      if(e.code==='KeyF')spellcasting.toggleAiming();
+      else if(e.code==='Space')spellcasting.press();
+      else spellcasting.select({Digit1:'alpha',Digit2:'beta',Digit3:'gamma'}[e.code]);
+    });
+    let testSpawnBusy=false;
+    addEventListener('keydown',async e=>{
+      if(e.code!=='KeyQ'||e.repeat||testSpawnBusy||deathActive||!window.__mfWorldReady||document.getElementById('mfModal')||document.getElementById('devConsole').style.display==='block')return;
+      e.preventDefault();testSpawnBusy=true;spellcasting.release();psychicProjectiles.reset();cameraSystem.relockPointer();
+      try{await monsterSystem.spawnForTesting();monsterHealthTimer=3;const aimed=spellcasting.ensureAiming();document.getElementById('hint').textContent=aimed?'Fresh Muffin Man spawned · Casting mode ready.':`Fresh Muffin Man spawned · Recharge to ${formatPercent(SPELL_CONFIG.casting.criticalThreshold)} psi to cast.`;}
+      catch(error){console.error('[monster] Test spawn failed:',error);document.getElementById('hint').textContent='Monster could not load. Press Q to retry.';}
+      finally{testSpawnBusy=false;}
+    });
+    addEventListener('keyup',e=>{if(e.code==='Space')spellcasting.release();});
+    addEventListener('blur',()=>{spellcasting.cancel();psychicProjectiles.reset();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){spellcasting.cancel();psychicProjectiles.reset();}});
 
     /* =========================
        PLAYER SPAWN
@@ -2540,7 +2574,8 @@
       deathActive = true;
       deathCause = cause || 'drown';
       monsterRestartTimer = ['monster', 'overload', 'cheat', 'waterOrb'].includes(deathCause) ? 1.5 : 0;
-      psiLightning.cancel();
+      spellcasting.cancel();
+      psychicProjectiles.reset();
       keys.clear();
 
       // sink the *eye* about half player height below the surface
@@ -2575,6 +2610,8 @@
       resetFallTracking();
       monsterSystem.resetEncounter();
       waterMonsterSystem.reset();
+      spellcasting.cancel();
+      psychicProjectiles.reset();
       psiLightning.cancel({ resetCooldown: true });
       psionicSystem.reset();
 
@@ -3168,7 +3205,13 @@
 	      waterMonsterSystem.update(dt, gameplayActive() && !deathActive && window.__mfWorldReady && !document.getElementById('mfModal'));
 	      updateShorelineMist(dt);
 
-	      psiLightning.update(dt, gameplayActive() && !deathActive);
+	      psiLightning.update(dt, gameplayActive() && !deathActive && monsterSystem.isPresent);
+      spellFrame++;
+      if(controller.state.connected&&!controller.state.castHeld)spellcasting.release();
+      spellcasting.update(dt, gameplayActive() && !deathActive && window.__mfWorldReady && !document.getElementById('mfModal') && document.getElementById('devConsole').style.display!=='block');
+      document.getElementById('spellHud').style.display=document.getElementById('devConsole').style.display==='block'?'none':'block';
+      document.getElementById('spellHud').textContent=`${spellcasting.isAiming?'AIMING':'F to aim'} · ${spellcasting.selected.toUpperCase()} · 1 Alpha ${formatPercent(SPELL_CONFIG.alpha.psiCost)} / 2 Beta ${formatPercent(SPELL_CONFIG.beta.psiCost)} per ${SPELL_CONFIG.beta.drainIntervalSeconds}s / 3 Gamma ${formatPercent(SPELL_CONFIG.gamma.psiCost)}`;
+      document.getElementById('spellReticle').style.display=spellcasting.isAiming?'block':'none';
       const cooldownEl = document.getElementById('psiCooldown');
       cooldownEl.style.display = psiLightning.cooldownRemaining > 0 && !deathActive ? 'block' : 'none';
       if (psiLightning.cooldownRemaining > 0) {
@@ -3194,9 +3237,10 @@
           && Math.abs(monsterHealthScreen.x) <= 1;
         monsterHealth.style.left = `${THREE.MathUtils.clamp((monsterHealthScreen.x * 0.5 + 0.5) * innerWidth, 105, innerWidth - 105)}px`;
         monsterHealth.style.top = `${THREE.MathUtils.clamp((-monsterHealthScreen.y * 0.5 + 0.5) * innerHeight, 65, innerHeight - 20)}px`;
-        monsterHealth.setAttribute('aria-valuenow', String(monsterSystem.health));
-        document.getElementById('monsterHealthValue').textContent = `${monsterSystem.health} / 2 HP`;
-        document.getElementById('monsterHealthFill').style.width = `${monsterSystem.health / 2 * 100}%`;
+        const integrity=Math.min(monsterSystem.health/2,monsterSystem.damageState?.integrity??1);
+        monsterHealth.setAttribute('aria-valuenow',String(Math.round(integrity*100)));
+        document.getElementById('monsterHealthValue').textContent=`${Math.round(integrity*100)}% integrity`;
+        document.getElementById('monsterHealthFill').style.width=`${integrity*100}%`;
       }
       monsterHealth.style.display = showMonsterHealth ? 'block' : 'none';
       worldCelShading.render(scene, camera);
@@ -3210,6 +3254,8 @@
       await monsterSystem.loadModel();
       monsterSystem.resetEncounter();
       waterMonsterSystem.reset();
+      spellcasting.cancel();
+      psychicProjectiles.reset();
       psiLightning.cancel({ resetCooldown: true });
       psionicSystem.reset();
 

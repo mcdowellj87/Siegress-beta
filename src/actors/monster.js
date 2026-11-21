@@ -153,6 +153,7 @@ export function createMonsterSystem({
     if (awarenessMarker) awarenessMarker.visible = false;
     dead = false;
     health = 2;
+    modelVisual?.resetDamage?.();
     movementSpeed = WANDER_SPEED;
     root.visible = !!(idle || walk || run || fallback);
     const playerPos = getPlayerPos();
@@ -198,6 +199,21 @@ export function createMonsterSystem({
     pickTarget();
   }
 
+  async function spawnForTesting(){
+    await loadModel();resetEncounter();
+    const player=getPlayerPos(),forward=camera.getWorldDirection(new THREE.Vector3());forward.y=0;if(forward.lengthSq()<1e-6)forward.set(0,0,-1);forward.normalize();
+    const {halfW,halfH}=getWorldBounds();let location=null;
+    for(const radius of [6,7,8]){for(const turn of [0,.35,-.35,.7,-.7,1.3,-1.3,Math.PI]){
+      const x=THREE.MathUtils.clamp(player.x+(forward.x*Math.cos(turn)-forward.z*Math.sin(turn))*radius,-halfW+1,halfW-1);
+      const z=THREE.MathUtils.clamp(player.z+(forward.x*Math.sin(turn)+forward.z*Math.cos(turn))*radius,-halfH+1,halfH-1);
+      if(isWaterAtWorld(x,z)||Math.hypot(x-player.x,z-player.z)<4)continue;
+      const candidate=new THREE.Vector3(x,Math.max(heightAtWorld(x,z),getSeaLevel()),z);
+      if(colliderSystem.resolveTreeCircleCollisions?.(candidate,characterRadius))continue;location=candidate;break;
+    }if(location)break;}
+    if(!location)return beginMushroomAmbush();
+    root.position.copy(location);root.rotation.y=Math.atan2(player.x-location.x,player.z-location.z);root.visible=true;setMovementState('idle');target.copy(location);pickTimer=2;return true;
+  }
+
   function setMovementState(state) {
     if(modelVisual){modelVisual.setState(state);return;}
     if (idle && idle === walk) {
@@ -210,13 +226,15 @@ export function createMonsterSystem({
     if (run) run.visible = state === 'run';
   }
 
-  async function loadModel() {
+  let loadingPromise=null;
+  function loadModel(){if(!loadingPromise)loadingPromise=loadModelOnce().catch(error=>{loadingPromise=null;throw error;});return loadingPromise;}
+  async function loadModelOnce() {
     if (loaded) return;
     loaded = true;
 
     if(modelFactory){
       try {
-        const visual=modelFactory(root);await visual.load();modelVisual=visual;
+        const visual=modelFactory(root);await visual.load();modelVisual=visual;visual.onFatal=killMonster;
         root.add(visual.root);idle=walk=run=visual.root;characterRadius=defaultCharacterRadius;
         root.visible=true;
         if(pendingMushroomAmbush)beginMushroomAmbush();else{placeNextToPlayer();pickTarget();}
@@ -322,6 +340,7 @@ export function createMonsterSystem({
       > 50 * worldUnitsPerMeter;
     movementSpeed = WANDER_SPEED;
     if (dead) {
+      modelVisual?.resetDamage?.();
       dead = false;
       health = 2;
       root.visible = !!(idle || walk || run || fallback);
@@ -335,7 +354,9 @@ export function createMonsterSystem({
       return false;
     }
 
-    health = 2;
+    // Nearby regulation must not repair a living wounded monster, including
+    // its first summon after Q. A genuinely distant new encounter still resets.
+    if(leftBattlefield){health=2;modelVisual?.resetDamage?.();}
     investigationTimer = 0; investigationRoute = []; routePending = false;
     stealth.reset(); scan.reset();
     hasRegulationSpawn = true;
@@ -411,6 +432,8 @@ export function createMonsterSystem({
   }
 
   function update(dt) {
+    modelVisual?.updateEffects?.(dt);
+    if(dead){root.visible=!!modelVisual?.isEvaporating;return;}
     if (!root.visible) return;
 
     const { halfW, halfH } = getWorldBounds();
@@ -545,7 +568,9 @@ export function createMonsterSystem({
     if (dead || !root.visible) return false;
     const distance = Math.hypot(point.x - root.position.x, point.z - root.position.z);
     if (distance > radius + characterRadius || Math.abs(point.y - root.position.y) > radius) return false;
-    health -= 1;
+    const damage=modelVisual?.applyGammaDamage?.();
+    if(damage)health=damage.integrity*2;else health-=1;
+    if(dead)return true;
     if (health > 0) {
       // A direct hit exposes the caster even behind cover. Chase immediately;
       // ordinary sight rules resume after the brief revealed-position window.
@@ -558,10 +583,18 @@ export function createMonsterSystem({
       target.copy(lastKnownPosition);
       return true;
     }
+    killMonster();
+    return true;
+  }
+
+  function killMonster(){
+    if(dead)return;
     dead = true;
+    health=0;
     investigationTimer = 0; investigationRoute = []; routePending = false;
     movementSpeed = WANDER_SPEED;
-    root.visible = false;
+    modelVisual?.kill?.();
+    root.visible = !!modelVisual?.isEvaporating;
     pendingMushroomAmbush = false;
     mushroomLureActive = false;
     mushroomLureTimer = 0;
@@ -569,11 +602,21 @@ export function createMonsterSystem({
     scan.reset();
     stealth.reset(); sightTimer = 0; playerVisible = false;
     if (awarenessMarker) awarenessMarker.visible = false;
-    return true;
   }
 
+  function applyPsychicDamage(hits){
+    if(dead||!root.visible||!modelVisual?.applyDamage)return false;
+    const result=modelVisual.applyDamage(hits);if(!result?.removed)return false;
+    if(!dead){stealth.noticeStrike();lastKnownPosition.copy(getPlayerPos());strikeSearchPosition.copy(lastKnownPosition);investigationTimer=10;investigationRoute=[];routePending=true;playerVisible=false;sightTimer=0;target.copy(lastKnownPosition);}
+    return true;
+  }
   return {
+    spawnForTesting,
+    applyPsychicDamage,
+    get damageSurfaces(){return dead||!root.visible?[]:modelVisual?.surfaces||[];},
+    get damageState(){return modelVisual?.damageState||null;},
     hitByPsionicLightning,
+    get isPresent(){return !dead&&root.visible&&!!(idle||walk||run||fallback);},
     get health() { return health; },
     get isDead() { return dead; },
     root,
