@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.js';
 import { findPsiGroundTarget } from './psiAim.js';
 
 // Solid, faceted energy volumes: the attack retains depth from every camera angle.
-export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem, heightAtWorld, scale, handEl, maxRangeMeters = SPELL_CONFIG.gamma.maxRangeMeters, isValidGround = () => true, onImpact = () => {}, onRelease = () => {}, getGroundMesh = () => null }) {
+export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem, heightAtWorld, scale, handEl, maxRangeMeters = SPELL_CONFIG.gamma.maxRangeMeters, isValidGround = () => true, onImpact = () => {}, onRelease = () => {}, getGroundMesh = () => null, getCastOrigin = () => null }) {
   const effectScale = scale * SPELL_CONFIG.gamma.effectScaleMultiplier;
   const reticleSegments = 128;
   const root = new THREE.Group();
@@ -35,7 +35,7 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
   let cooldownRemaining = 0;
   let aiming = false;
   let impacted = false;
-  let elapsed = 0, casting = false, released = false, previousView = 'third';
+  let elapsed = 0, casting = false, released = false;
   let impact = new THREE.Vector3();
   const tendrils = [];
   const aimDirection = new THREE.Vector3();
@@ -153,16 +153,8 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
     cooldownRemaining = cooldownSeconds;
     onRelease();
     camera.updateWorldMatrix(true, false);
-    // Project the artwork's fingertips into world space using the current view,
-    // so looking up/down never detaches the bolt from the first-person hand.
-    const handPoint = new THREE.Vector3(-0.28, -0.35, 0.5);
-    if (handEl.getBoundingClientRect && typeof window !== 'undefined') {
-      const rect = handEl.getBoundingClientRect();
-      handPoint.x = (rect.left + rect.width * 0.50) / window.innerWidth * 2 - 1;
-      handPoint.y = 1 - (rect.top + rect.height * 0.50) / window.innerHeight * 2;
-    }
-    const handDirection = handPoint.unproject(camera).sub(camera.position).normalize();
-    const start = camera.position.clone().addScaledVector(handDirection, scale * 0.6);
+    // Emit from the player in world space, never from a first-person overlay.
+    const start = getCastOrigin()?.clone() || camera.position.clone();
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
     const points = [start];
     for (let i = 1; i < 12; i++) {
@@ -199,7 +191,6 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
 
   function cancel({ resetCooldown = false } = {}) {
     if (resetCooldown) cooldownRemaining = 0;
-    if (aiming) cameraSystem.setViewMode(previousView);
     aiming = false;
     eddy.visible = false;
     casting = false;
@@ -210,10 +201,8 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
   function toggleAiming() {
     if (aiming) { cancel(); return false; }
     if (psionicSystem.isRegulating || !psionicSystem.isCritical) return false;
-    previousView = cameraSystem.viewMode;
-    cameraSystem.setViewMode('first');
     aiming = true;
-    handEl.hidden = false;
+    handEl.hidden = true;
     handEl.style.transform = 'none';
     return true;
   }
@@ -228,14 +217,13 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
     impacted = false;
     released = false;
     casting = true;
-    handEl.hidden = false;
+    handEl.hidden = true;
     return true;
   }
 
   function update(dt, active) {
     cooldownRemaining = Math.max(0, cooldownRemaining - dt);
     if (aiming && (!active || psionicSystem.isRegulating)) { cancel(); return; }
-    if (aiming) cameraSystem.setViewMode('first');
     updateReticle(dt, active);
     if (!casting) return;
     elapsed += dt;

@@ -15,9 +15,9 @@ export function createFollowCameraSystem({
   let pitch = 0;
 
   const mouseSens = 0.0022;
-  const pitchMin = THREE.MathUtils.degToRad(-60);
+  const pitchMin = THREE.MathUtils.degToRad(-85) - Math.atan2(3.2, 9);
   const pitchMax = THREE.MathUtils.degToRad(90);
-  const maxOrbitElevation = THREE.MathUtils.degToRad(60);
+  const maxOrbitElevation = THREE.MathUtils.degToRad(85);
 
   const thirdCamZoomFactor = 0.025;
   const thirdCamBack = 9.0 * playerScale * thirdCamZoomFactor;
@@ -27,6 +27,8 @@ export function createFollowCameraSystem({
   const camTarget = new THREE.Vector3();
   const desiredCam = new THREE.Vector3();
   const orbitRadius = Math.hypot(thirdCamBack, thirdCamUp - thirdLookUp) * 0.25;
+  const shoulderOffset = orbitRadius * 0.42;
+  const shoulderLift = orbitRadius * 0.12;
   const baseElevation = Math.atan2(thirdCamUp - thirdLookUp, thirdCamBack);
   let orbitYaw = yaw, orbitElevation = baseElevation;
   let orbitInitialized = false;
@@ -66,18 +68,9 @@ export function createFollowCameraSystem({
     pitch = THREE.MathUtils.clamp(pitch, pitchMin, viewMode === 'third' ? maxOrbitElevation - baseElevation : pitchMax);
   });
 
-  function toggleViewMode() {
-    viewMode = (viewMode === 'third') ? 'first' : 'third';
-    orbitInitialized = false;
-    return viewMode;
-  }
-
-  function setViewMode(mode) {
-    if (mode !== 'first' && mode !== 'third') return viewMode;
-    if (viewMode !== mode) orbitInitialized = false;
-    viewMode = mode;
-    return viewMode;
-  }
+  // Compatibility with older callers: the game now stays in third person.
+  function toggleViewMode() { return 'third'; }
+  function setViewMode() { return 'third'; }
 
   function updateFollowCamera({
     dt,
@@ -114,26 +107,20 @@ export function createFollowCameraSystem({
         camTarget.z - Math.cos(orbitYaw) * horizontal);
     }
     placeOnOrbit(orbitElevation);
+    // Camera-right shoulder offset follows the smoothed orbit, without steering
+    // the crosshair back onto the avatar or changing the aiming direction.
+    desiredCam.x -= Math.cos(orbitYaw) * shoulderOffset;
+    desiredCam.z += Math.sin(orbitYaw) * shoulderOffset;
+    desiredCam.y += shoulderLift;
     if (!noclipEnabled) {
-      const padding = 0.65;
-      if (desiredCam.y < heightAtWorld(desiredCam.x, desiredCam.z) + padding) {
-        // Lift along the sphere instead of shortening the boom and changing zoom.
-        let lo = orbitElevation, hi = maxOrbitElevation;
-        for (let i = 0; i < 20; i++) {
-          const mid = (lo + hi) / 2;
-          placeOnOrbit(mid);
-          if (desiredCam.y < heightAtWorld(desiredCam.x, desiredCam.z) + padding) lo = mid;
-          else hi = mid;
-        }
-        placeOnOrbit(hi);
-        const lift = Math.max(0, heightAtWorld(desiredCam.x, desiredCam.z) + padding - desiredCam.y);
-        desiredCam.y += lift;
-        camTarget.y += lift;
-      }
+      desiredCam.y = Math.max(desiredCam.y, heightAtWorld(desiredCam.x, desiredCam.z) + 0.15);
     }
-    // Interpolate angles, not Cartesian positions: every intermediate frame stays on the sphere.
     camera.position.copy(desiredCam);
-    camera.lookAt(camTarget);
+    // Ground clearance must not flatten the viewing angle when looking upward.
+    const horizontalLook = Math.cos(orbitElevation);
+    camera.lookAt(desiredCam.x + Math.sin(orbitYaw) * horizontalLook,
+      desiredCam.y - Math.sin(orbitElevation),
+      desiredCam.z + Math.cos(orbitYaw) * horizontalLook);
   }
 
   return {

@@ -29,7 +29,7 @@ export function createControllerInput({ getGamepads = () => navigator.getGamepad
       if (!move.x && !move.y) running = false;
       Object.assign(state, { connected: true, moveX: move.x, moveY: -move.y, lookX: look.x, lookY: look.y, running,castHeld:buttons[0] });
       // A cast, X casting toggle, Y regulation, B exit mode, Start start/restart.
-      for (const [button, action] of [[0,'cast'],[2,'casting'],[3,'regulate'],[1,'exit'],[9,'start'],[5,'spellNext']]) if (pressed(button)) onAction(action);
+      for (const [button, action] of [[0,'cast'],[3,'regulate'],[1,'exit'],[9,'start'],[5,'spellNext']]) if (pressed(button)) onAction(action);
       previous = buttons;
       return state;
     }

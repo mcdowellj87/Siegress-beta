@@ -45,7 +45,7 @@ export function createPsionicSystem({
     regulationTimer = regulationSeconds;
     regulationStartCriticality = criticality;
     monsterSystem.beginMushroomAmbush();
-    cameraSystem.setViewMode('first');
+    cameraSystem.setViewMode('third');
     render();
     return true;
   }
@@ -86,7 +86,7 @@ export function createPsionicSystem({
   function update(dt, active) {
     if (godMode) { criticality = threshold; render(); return; }
     if (regulating) {
-      cameraSystem.setViewMode('first');
+      cameraSystem.setViewMode('third');
       regulationTimer -= dt;
       const remaining = Math.max(0, regulationTimer / regulationSeconds);
       criticality = regulationStartCriticality * remaining;

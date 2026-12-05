@@ -4,7 +4,7 @@ Run with Node.js 22.12+ (`npm ci`, then `npm run dev -- --port 5187`).
 
 ## Psychic strikes
 
-At least 60% psi is required to enter spell mode or cast. Beta is selected by default. Left-click enters spell mode and casts; hold the button to stream Beta. Scroll up or down to enter spell mode and cycle Alpha, Beta, and Gamma. The HUD highlights the selected spell and shows readiness and energy costs. F toggles between casting mode and normal movement; entering still requires ready psi. Space and 1/2/3 remain alternate casting/selection controls. Casting stops when psi falls below the threshold. Press Q to restore and spawn a fresh Muffin Man for testing.
+At least 60% psi is required to enter spell mode or cast. Beta is selected by default. Left-click enters spell mode and casts; hold the button to stream Beta. Scroll up or down to enter spell mode and cycle Alpha, Beta, and Gamma. The HUD highlights the selected spell and shows readiness and energy costs. Combat stays in third person. Left-click casts and scroll selects spells; there is no F mode toggle. Space and 1/2/3 remain alternate casting/selection controls. Casting stops when psi falls below the threshold. Press Q to restore and spawn a fresh Muffin Man for testing.
 
 - Alpha: fractal Cherenkov orb; 10% psi per launch, 0.5-second cooldown, 0.12-radius localized chunk. Each ordinary damaging hit contributes 25% lethal damage (one-half of Gamma). All 21 solid orbs participate in collision.
 - Beta: cone-spread 3D chevrons, 10 per second with an 8-meter maximum range; 2.5% psi per 500 ms of cumulative held firing, 0.07 puncture radius. Firing stops when psi is insufficient.
@@ -12,7 +12,7 @@ At least 60% psi is required to enter spell mode or cast. Beta is selected by de
 
 Muffin Man retains the optimized torso-linked skeleton and painted texture. Damage removes real animated triangles; bone regions and connectivity determine severed parts. Head/leg loss is fatal. Beta-only damage requires 10% original surface-area loss; Alpha contributes fixed strike damage; Gamma contributes 50% per successful hit. Mixed spell damage combines toward the same lethal budget. Resummoning and respawning restore the original mesh. Gamma retains its existing two-hit kill rule.
 
-Xbox-style controller: X aims, right bumper cycles spells, A fires (hold for Beta), Y regulates, B exits aiming. WASD / Shift movement and R regulation are unchanged.
+Xbox-style controller: right bumper cycles spells, A fires (hold for Beta), Y regulates, B exits aiming. WASD / Shift movement and R regulation are unchanged.
 
 `npm run build` builds the browser version; `npm run desktop:build` builds the desktop version. See DESKTOP.md for packaging.
 

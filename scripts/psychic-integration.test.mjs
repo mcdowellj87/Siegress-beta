@@ -131,12 +131,12 @@ test('Cherenkov interiors stay hidden on intact meshes, open behind wounds, and 
 });
 test('energy alone gates casting, empty scenes allow spells, and entry is idempotent',()=>{
  const p=psi();p.setCriticality(.6);let view='third',gammaAiming=false,alpha=0,betaStarts=0;
- const gamma={get isAiming(){return gammaAiming;},isCasting:false,toggleAiming(){gammaAiming=true;view='first';return true;},cancel(){if(gammaAiming)view='third';gammaAiming=false;},cast(){return true;}};
+ const gamma={get isAiming(){return gammaAiming;},isCasting:false,toggleAiming(){gammaAiming=true;view='third';return true;},cancel(){if(gammaAiming)view='third';gammaAiming=false;},cast(){return true;}};
  const spells=createSpellcasting({gamma,psi:p,cameraSystem:{get viewMode(){return view;},setViewMode(v){view=v;}},projectiles:{castAlpha(){alpha++;return p.spendPsi(SPELL_COSTS.alpha);},startBeta(){betaStarts++;},stopBeta(){},update(){}}});
- assert(spells.press());spells.update(.02,true);assert.equal(betaStarts,1);assert.equal(view,'first');spells.release();spells.cancel();
+ assert(spells.press());spells.update(.02,true);assert.equal(betaStarts,1);assert.equal(view,'third');spells.release();spells.cancel();
  spells.select('alpha');assert(spells.ensureAiming());assert(spells.ensureAiming());spells.press();assert.equal(alpha,1);assert(!spells.isAiming);assert.equal(view,'third');
  p.setCriticality(.599);const selected=spells.selected;assert.equal(spells.cycle(1),true);assert.equal(spells.selected,'beta');assert.equal(spells.press(),false);
- p.setCriticality(.6);spells.select('alpha');assert(spells.cycle(1));assert.equal(spells.selected,'beta');assert.equal(view,'first');assert(spells.cycle(-1));assert.equal(spells.selected,'alpha');
+ p.setCriticality(.6);spells.select('alpha');assert(spells.cycle(1));assert.equal(spells.selected,'beta');assert.equal(view,'third');assert(spells.cycle(-1));assert.equal(spells.selected,'alpha');
 });
 test('real Beta projectiles retain their spell identity through the shared damage path',()=>{
  const scene=new T.Scene(),root=new T.Group(),model=new T.Group();model.add(new T.Mesh(new T.PlaneGeometry(2,2,40,40),new T.MeshBasicMaterial()));root.add(model);scene.add(root);root.updateMatrixWorld(true);
