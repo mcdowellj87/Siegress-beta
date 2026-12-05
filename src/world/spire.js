@@ -12,12 +12,15 @@ const SPIRE_HEIGHT_MUL = (2.0 * 4.0) * (2 / 3);
 const SPIRE_WIDTH_MUL = Math.pow(2.0, 0.7) * 10.0;
 const BEACON_PERIOD_SECONDS = 2.0;
 
-export function createSpireSystem({ levelRoot, colliders, getMetrics, heightAtWorld }) {
+export function createSpireSystem({ levelRoot, colliders, getMetrics, heightAtWorld, getPlayerPos = () => null }) {
   let spireGroup = null;
+  let walkerPivot = null;
+  let walkerTexture = null;
   let beaconCore = null;
   let beaconHalo = null;
   let beaconLights = [];
   let pulseTime = 0;
+  const walkerPulse = {value:0};
 
   function clear() {
     if (!spireGroup) return;
@@ -29,6 +32,9 @@ export function createSpireSystem({ levelRoot, colliders, getMetrics, heightAtWo
         for (const material of materials) material.dispose();
       }
     });
+    walkerTexture?.dispose();
+    walkerTexture = null;
+    walkerPivot = null;
     spireGroup = null;
     beaconCore = null;
     beaconHalo = null;
@@ -124,6 +130,41 @@ export function createSpireSystem({ levelRoot, colliders, getMetrics, heightAtWo
     addBeaconBeam('demonic-red-beacon-light-up', new THREE.Vector3(0, 1, 0));
     addBeaconBeam('demonic-red-beacon-light-down', new THREE.Vector3(0, -1, 0));
 
+    // Keep the old geometry available, but hide it while the artwork is active.
+    spire.visible = false;
+    beaconCore.visible = false;
+    beaconBand.visible = false;
+    beaconHalo.visible = false;
+
+    // A cylindrical billboard: the old spire remains its fixed vertical fulcrum.
+    walkerTexture = new THREE.TextureLoader().load('./images/tallwalker_tower.png');
+    walkerTexture.colorSpace = THREE.SRGBColorSpace;
+    const walkerHeight = spireHeight * 2752 / (2736 - 83);
+    const walker = new THREE.Mesh(
+      new THREE.PlaneGeometry(walkerHeight * 2064 / 2752, walkerHeight),
+      new THREE.MeshBasicMaterial({map:walkerTexture,transparent:true,alphaTest:0.05,depthWrite:true,side:THREE.DoubleSide,toneMapped:false})
+    );
+    // Pulse only saturated red pixels; preserve the painted dark structure and alpha.
+    walker.material.userData.beaconPulse = walkerPulse;
+    walker.material.onBeforeCompile = shader => {
+      shader.uniforms.beaconPulse = walkerPulse;
+      shader.fragmentShader = 'uniform float beaconPulse;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        float redMask = smoothstep(0.025, 0.14, diffuseColor.r - max(diffuseColor.g, diffuseColor.b));
+        diffuseColor.rgb *= mix(1.0, 0.22 + beaconPulse * 1.65, redMask);
+      `);
+    };
+    walker.material.customProgramCacheKey = () => 'tall-walker-red-pulse-v1';
+    walker.name = 'tall-walker-artwork';
+    // Ground the painted feet, accounting for the PNG's transparent lower margin.
+    walker.position.y = walkerHeight * (0.5 - 16 / 2752);
+    walkerPivot = new THREE.Group();
+    walkerPivot.name = 'tall-walker-pivot';
+    walkerPivot.position.set(wx, baseY, wz);
+    walkerPivot.add(walker);
+    spireGroup.add(walkerPivot);
+
     levelRoot.add(spireGroup);
     colliders.push({
       type: 'cap',
@@ -137,10 +178,16 @@ export function createSpireSystem({ levelRoot, colliders, getMetrics, heightAtWo
   }
 
   function update(dt) {
+    const player = getPlayerPos();
+    if (walkerPivot && player) {
+      const dx = player.x - walkerPivot.position.x, dz = player.z - walkerPivot.position.z;
+      if (dx * dx + dz * dz > 1e-10) walkerPivot.rotation.y = Math.atan2(dx, dz);
+    }
     if (!beaconCore || !beaconHalo || !beaconLights.length) return;
     pulseTime = (pulseTime + dt) % BEACON_PERIOD_SECONDS;
     const phase = pulseTime / BEACON_PERIOD_SECONDS;
     const pulse = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+    walkerPulse.value = pulse;
     beaconCore.material.emissiveIntensity = 0.1 + pulse * 5.4;
     beaconHalo.material.opacity = pulse * 0.42;
     const haloPulse = 0.9 + pulse * 0.34;

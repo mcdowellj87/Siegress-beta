@@ -1903,6 +1903,7 @@
     });
 
     const spireSystem = createSpireSystem({
+      getPlayerPos: () => playerPos,
       levelRoot,
       colliders,
       getMetrics: () => ({ mapW, mapH, cell, halfW, halfH, seaLevel: SEA_LEVEL }),
