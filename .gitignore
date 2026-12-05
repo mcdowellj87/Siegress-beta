@@ -57,3 +57,13 @@ node_modules
 !assets/monster/MuffinMan-torso-linked.glb
 !assets/draco/
 !assets/draco/**
+
+# Slab Architect source assemblies
+!assets/buildings/
+!assets/buildings/*.json
+!assets/buildings/README.md
+# Player model remains local; use the prism on the published site.
+/assets/player/player.glb
+/backups/
+/Francesca11_Textured_Mixamo/
+/Francesca-model-postfix-process.json

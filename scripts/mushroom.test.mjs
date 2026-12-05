@@ -10,6 +10,7 @@ const moundSource=(await readFile(new URL('../src/world/mound.js',import.meta.ur
 const {createMushroomStoreSystem}=await import('data:text/javascript;base64,'+Buffer.from(moundSource).toString('base64'));
 const colliderSource=(await readFile(new URL('../src/physics/colliders.js',import.meta.url),'utf8'))
   .replace("'three'",JSON.stringify(moduleUrl('../vendor/three.module.js')))
+  .replace("'./slabCollider.js'",JSON.stringify(new URL('../src/physics/slabCollider.js',import.meta.url).href))
   .replace("'../world/mushroomShape.js'",JSON.stringify(moduleUrl('../src/world/mushroomShape.js')));
 const {createColliderSystem}=await import('data:text/javascript;base64,'+Buffer.from(colliderSource).toString('base64'));
 function lobedMap(){

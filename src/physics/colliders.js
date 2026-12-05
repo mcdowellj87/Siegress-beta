@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import {resolveSlabCapsule,slabRayDistance} from './slabCollider.js';
 import { sampleMushroomRadius } from '../world/mushroomShape.js';
 
 export function createColliderSystem({
   getPlayerCapsuleConfig,
+  getSlabCapsuleConfig = null,
   getTreeTrunkColliderBuffer,
   getWorldBounds,
   getSeaLevel,
@@ -187,6 +189,12 @@ export function createColliderSystem({
       getPlayerCapsule(pos); // Earlier contacts may have moved the capsule.
       const c = colliders[id];
 
+      if(c.type==='slab'){
+        let body=cap;
+        if(getSlabCapsuleConfig){const {radius,height}=getSlabCapsuleConfig(),footY=pos.y-playerEyeHeight;body={a:new THREE.Vector3(pos.x,footY+radius,pos.z),b:new THREE.Vector3(pos.x,footY+height-radius,pos.z),r:radius};}
+        const contact=resolveSlabCapsule(pos,body,c,new THREE.Vector3(previousPlayerX,previousPlayerY,previousPlayerZ));
+        if(contact?.y>.55){supported=true;lastSupportTag=c.tag||'';}continue;
+      }
       if (c.type === 'cap') {
         closestPtsSegSeg(cap.a, cap.b, c.a, c.b, _cpA, _cpB);
         _nrm.subVectors(_cpA, _cpB);
@@ -456,6 +464,7 @@ export function createColliderSystem({
     let nearest=Infinity;
     for(const id of queryNearby(projectileMin,projectileMax)){
       const c=colliders[id];
+      if(c.type==='slab'){nearest=Math.min(nearest,slabRayDistance(ray,distance,radius,c));continue;}
       if(c.type==='cap'){projectileBox.min.copy(c.a).min(c.b).addScalar(-c.r);projectileBox.max.copy(c.a).max(c.b).addScalar(c.r);}
       else if(c.type==='wall-seg'){projectileBox.min.set(Math.min(c.a.x,c.b.x)-c.halfWidth,c.minY,Math.min(c.a.z,c.b.z)-c.halfWidth);projectileBox.max.set(Math.max(c.a.x,c.b.x)+c.halfWidth,c.maxY,Math.max(c.a.z,c.b.z)+c.halfWidth);}
       else if(c.type==='mushroom-cap'){

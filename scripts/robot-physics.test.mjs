@@ -7,6 +7,7 @@ import { settleGroundContact } from '../src/physics/groundContact.js';
 import { selectRobotView } from '../src/actors/robotViews.js';
 const source = (await readFile(new URL('../src/physics/colliders.js',import.meta.url),'utf8'))
   .replace("'three'", JSON.stringify(new URL('../vendor/three.module.js',import.meta.url).href))
+  .replace("'./slabCollider.js'",JSON.stringify(new URL('../src/physics/slabCollider.js',import.meta.url).href))
   .replace("'../world/mushroomShape.js'",JSON.stringify(new URL('../src/world/mushroomShape.js',import.meta.url).href));
 const {createColliderSystem}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 function world(){return createColliderSystem({getPlayerCapsuleConfig:()=>({playerEyeHeight:1.7,playerRadius:.38,playerCapsuleH:1.45}),getTreeTrunkColliderBuffer:()=>.38,getWorldBounds:()=>({halfW:100,halfH:100}),getSeaLevel:()=>-10,heightAtWorld:()=>0});}

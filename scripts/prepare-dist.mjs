@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 const root = process.cwd();
 const desktop = !!process.env.SIEGRESS_DESKTOP;
 const dist = join(root, desktop ? 'dist-desktop' : 'dist');
-const runtimeModels = new Set(['monster/MuffinMan-torso-linked.glb']);
+const runtimeModels = new Set(['monster/MuffinMan-torso-linked.glb', 'player/player.glb']);
 const keepModel = path => runtimeModels.has(relative(join(root, 'assets'), path).split(sep).join('/'));
 
 async function exists(path) {

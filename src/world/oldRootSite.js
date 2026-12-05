@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {isSlabBuildingMarkerPixel} from './slabBuildingMarker.js';
 import { findWaterMonsterSpawnMarker } from './waterMonster.js';
 
 export const OLD_ROOT_SITE_X = 770;
@@ -66,7 +67,7 @@ function makeOldRootPanelMaterial(baseTexture, xOffset) {
 
 function isOldRootWallPixel(r, g, b, a) {
   if (a < 16) return false;
-  return r >= 180 && g <= 80 && b >= 140;
+  return !isSlabBuildingMarkerPixel(r,g,b,a) && r >= 180 && g <= 80 && b >= 140;
 }
 
 function collectOldRootWallPointsFromBitmap(data, metrics) {

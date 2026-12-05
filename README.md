@@ -1,9 +1,5 @@
 # Siegress Beta
 
-Play: https://mcdowellj87.github.io/Siegress-beta/
-
-GitHub Pages deploys automatically when `main` is updated.
-
 Run with Node.js 22.12+ (`npm ci`, then `npm run dev -- --port 5187`).
 
 ## Psychic strikes

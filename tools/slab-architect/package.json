@@ -1,0 +1,1 @@
+{"name":"slab-architect","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite --host 127.0.0.1 --port 5179 --strictPort","build":"vite build","test":"node --test *.test.mjs"},"devDependencies":{"vite":"latest"}}

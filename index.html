@@ -760,7 +760,7 @@
     import { createControllerInput } from './src/input/controller.js';
     import { createMonsterSystem } from './src/actors/monster.js';
     import { createMonsterModelVisual, MONSTER_SIZE_SCALE, MONSTER_HEIGHT } from './src/actors/monsterModel.js';
-    import { createPlayerAvatarSystem } from './src/actors/prism.js';
+    import { createPlayerAvatarSystem } from './src/actors/playerAvatar.js';
     import { createWorldCelShading } from './src/world/celShading.js';
     import { createPsiLightning } from './src/player/psiLightning.js';
     import { SPELL_CONFIG,formatPercent } from './src/config/spells.js';
@@ -777,6 +777,8 @@
       characterSunUniforms,
       makeCharacterToonPhongMaterial
     } from './src/render/materials.js';
+    import { createSlabBuildingSystem } from './src/world/slabBuildings.js';
+    import { isSlabBuildingMarkerPixel } from './src/world/slabBuildingMarker.js';
     import { createOldRootSiteSystem } from './src/world/oldRootSite.js';
     import { createMushroomStoreSystem } from './src/world/mound.js';
     import { calculateSeawallHeight, createSeawallSystem } from './src/world/seawall.js';
@@ -962,7 +964,7 @@
       return near([r, g, b], COLORS.BORDER) || (r >= 230 && g >= 230 && b <= 120);
     }
     function isSpecial(r, g, b) {
-      return near([r, g, b], COLORS.TREE) ||
+      return isSlabBuildingMarkerPixel(r,g,b) || near([r, g, b], COLORS.TREE) ||
         near([r, g, b], COLORS.PLAYER) ||
         near([r, g, b], COLORS.FUSION_REACTOR_SPAWN) ||
         near([r, g, b], COLORS.WATER_MONSTER_SPAWN) ||
@@ -1852,6 +1854,7 @@
         playerRadius: PLAYER_RADIUS,
         playerCapsuleH: PLAYER_CAPSULE_H
       }),
+      getSlabCapsuleConfig: () => ({radius: PLAYER_RADIUS * 0.02, height: (PLAYER_CAPSULE_H + 2 * PLAYER_RADIUS) * 0.02}),
       getTreeTrunkColliderBuffer: () => FIR_TRUNK_COLLIDER_BUFFER,
       getWorldBounds: () => ({ halfW, halfH }),
       getSeaLevel: () => SEA_LEVEL,
@@ -1859,6 +1862,7 @@
     });
     const colliders = colliderSystem.colliders;
 
+    const slabBuildingSystem = createSlabBuildingSystem({levelRoot,colliders,getMetrics:()=>({mapW,mapH,cell,halfW,halfH}),heightAtWorld});
     mushroomStoreSystem = createMushroomStoreSystem({
       levelRoot,
       colliders,
@@ -2722,6 +2726,7 @@
         isMarker: isMushroomStorePixel,
         isTerrain: (r, g, b, a) => a >= 16 && isGreenish(r, g, b)
       });
+      restoreTerrainUnderMarker(dataWorld, derived.heights, {mapW,mapH,isMarker:isSlabBuildingMarkerPixel,isTerrain:(r,g,b,a)=>a>=16&&isGreenish(r,g,b)});
       const mushroomGround = smoothMushroomGround(dataWorld, derived.heights, derived.waterMask, {
         mapW, mapH, cell, halfW, halfH, sampleStep: SAMPLE_STEP,
         mushroomHeight: MUSHROOM_STORE_HEIGHT,
@@ -2755,6 +2760,7 @@
       seawallSystem.buildFromBitmap(dataWorld);
       await oldRootSiteSystem.build(dataWorld);
 
+      await slabBuildingSystem.build(dataWorld);
       colliderSystem.rebuildGrid();
 
       const mushroomSpawn = mushroomStoreSystem.state;
