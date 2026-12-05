@@ -259,7 +259,7 @@ export function createPsiLightning({ scene, camera, cameraSystem, psionicSystem,
     if (elapsed >= SPELL_CONFIG.gamma.durationSeconds) {
       casting = false; clear(); handEl.style.transform = 'none';
       // Finishing a strike never toggles the player's chosen aiming mode.
-      // Low psi blocks the next cast, but F/R still control leaving this mode.
+      // Low energy blocks the next cast; the spell controller handles leaving casting mode.
     }
   }
 

@@ -50,6 +50,7 @@ export function createMonsterSystem({
   let fallback = null;
   let loaded = false;
   let dead = false;
+  let respawnCooldown = 0;
   let health = 2;
   let characterRadius = defaultCharacterRadius;
   let pickTimer = 0;
@@ -191,6 +192,7 @@ export function createMonsterSystem({
   }
 
   function resetEncounter() {
+    respawnCooldown = 0;
     placeNextToPlayer();
     pendingMushroomAmbush = false;
     // Respawning restores a living, visible monster immediately.
@@ -331,6 +333,7 @@ export function createMonsterSystem({
   }
 
   function beginMushroomAmbush() {
+    if (dead && respawnCooldown > 1e-9) return false;
     pendingMushroomAmbush = true;
     if (!root.visible && (idle || walk || run || fallback)) root.visible = true;
     const reviving = dead;
@@ -356,7 +359,7 @@ export function createMonsterSystem({
 
     // Nearby regulation must not repair a living wounded monster, including
     // its first summon after Q. A genuinely distant new encounter still resets.
-    if(leftBattlefield){health=2;modelVisual?.resetDamage?.();}
+    // Bringing a distant living monster back never heals its wounds.
     investigationTimer = 0; investigationRoute = []; routePending = false;
     stealth.reset(); scan.reset();
     hasRegulationSpawn = true;
@@ -432,6 +435,7 @@ export function createMonsterSystem({
   }
 
   function update(dt) {
+    respawnCooldown = Math.max(0, respawnCooldown - Math.max(0, dt));
     modelVisual?.updateEffects?.(dt);
     if(dead){root.visible=!!modelVisual?.isEvaporating;return;}
     if (!root.visible) return;
@@ -590,6 +594,7 @@ export function createMonsterSystem({
   function killMonster(){
     if(dead)return;
     dead = true;
+    respawnCooldown = 30;
     health=0;
     investigationTimer = 0; investigationRoute = []; routePending = false;
     movementSpeed = WANDER_SPEED;
@@ -611,6 +616,13 @@ export function createMonsterSystem({
     return true;
   }
   return {
+    summonForMagic(){
+      const player = getPlayerPos();
+      const nearby = Math.hypot(root.position.x-player.x, root.position.z-player.z) <= 50 * worldUnitsPerMeter;
+      if (!dead && root.visible && (idle || walk || run || fallback) && hasRegulationSpawn && nearby) return false;
+      return beginMushroomAmbush();
+    },
+    get respawnCooldownRemaining(){return respawnCooldown;},
     spawnForTesting,
     applyPsychicDamage,
     get damageSurfaces(){return dead||!root.visible?[]:modelVisual?.surfaces||[];},

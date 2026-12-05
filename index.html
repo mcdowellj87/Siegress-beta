@@ -37,7 +37,7 @@
     }
 
     @media(max-width:600px){#hint{top:78px;max-width:calc(100vw - 44px);}}
-    #spellHud{box-sizing:border-box;max-width:calc(100vw - 24px);}
+    #spellHud{box-sizing:border-box;max-width:calc(100vw - 24px);min-width:290px;border:1px solid #6cbbce80}.spell-hud-state{font-size:11px;font-weight:700;letter-spacing:1px;margin-bottom:7px}.spell-slots{display:flex;gap:6px}.spell-slot{flex:1;padding:7px 12px;border:1px solid #50747c;border-radius:5px;opacity:.55}.spell-slot strong,.spell-slot small{display:block}.spell-slot small{font-size:10px;margin-top:3px}.spell-slot.selected{opacity:1;color:#e0fff4;background:#28554c;border-color:#9dffe3;box-shadow:inset 0 0 0 1px #9dffe355}.spell-controls{margin-top:8px;font-size:11px}#spellHud[data-state="charging"]{color:#b5a9bd;border-color:#766579}#spellHud[data-state="charging"] .spell-slot.selected{background:#413649;border-color:#aa90ba}
 
     #playerSpeedometer {
       position: fixed;
@@ -691,9 +691,9 @@
   <img id="psiLightningHand" src="./assets/ui/psi-lightning-hand.png" alt="" hidden style="position:fixed;left:0;bottom:-2vh;width:min(100vw,1100px);pointer-events:none;z-index:35;transform-origin:25% 100%" />
   <div id="monsterHealth" role="meter" aria-label="Monster integrity" aria-valuemin="0" aria-valuemax="100" style="display:none;position:fixed;transform:translate(-50%,-100%);z-index:60;background:#17121dcc;padding:10px 18px;border:1px solid #78657e;border-radius:6px;color:white;font:14px system-ui;pointer-events:none">MONSTER <span id="monsterHealthValue">100% integrity</span><div style="height:6px;width:160px;background:#342735;margin-top:6px"><div id="monsterHealthFill" style="height:100%;width:100%;background:#d64768"></div></div></div>
   <div id="psiCooldown" role="progressbar" aria-label="Psionic strike cooldown" aria-valuemin="0" aria-valuemax="100" style="display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:60;padding:10px 14px;background:#17121dcc;border:1px solid #77cce2;border-radius:6px;color:#77cce2;font:13px system-ui;pointer-events:none">STRIKE COOLDOWN <span id="psiCooldownTime"></span><div style="height:5px;width:180px;background:#25323e;margin-top:7px"><div id="psiCooldownFill" style="height:100%;background:#77cce2"></div></div></div>
-  <div id="spellHud" style="position:fixed;left:12px;bottom:12px;z-index:30;color:#bdeaff;background:#07131bcc;padding:8px 10px;border-radius:8px;font:12px system-ui;pointer-events:none">F to aim · 1 Alpha / 2 Beta / 3 Gamma</div>
+  <div id="spellHud" style="position:fixed;left:12px;bottom:12px;z-index:30;color:#bdeaff;background:#07131bcc;padding:8px 10px;border-radius:8px;font:12px system-ui;pointer-events:none">BETA · Left-click: cast · Scroll: switch spells</div>
   <div id="spellReticle" style="display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border:1px solid #bdeaff;border-radius:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:none"></div>
-  <div id="hint">Click to lock • WASD move • Shift sprint • R regulate • F aim • 1 Alpha / 2 Beta / 3 Gamma • Space fire • Q spawn monster</div>
+  <div id="hint">Click to lock • WASD move • Shift sprint • R regulate • F toggle magic • Left-click cast • Scroll spells • Q spawn monster</div>
   <div id="controllerHint" hidden style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;color:#d9ffff;background:#17121dcc;padding:8px 12px;font:12px system-ui;pointer-events:none">Left stick: move · Right stick: look · L3: run · A: cast · X: casting · Y: regulate · B: exit · Start: start/restart</div>
   <div id="playerSpeedometer" aria-label="Player speed" hidden>
     PLAYER SPEED <span id="playerSpeedValue">0.0</span> m/s
@@ -764,6 +764,8 @@
     import { createWorldCelShading } from './src/world/celShading.js';
     import { createPsiLightning } from './src/player/psiLightning.js';
     import { SPELL_CONFIG,formatPercent } from './src/config/spells.js';
+    import { bindSpellMouse } from './src/input/spellMouse.js';
+    import { createSpellHud } from './src/ui/spellHud.js';
     import { createSpellcasting } from './src/player/spellcasting.js';
     import { createPsychicProjectiles } from './src/player/spells/projectiles.js';
     import { createPsionicSystem } from './src/player/psionics.js';
@@ -1479,6 +1481,7 @@
        INPUT
     ========================= */
     const keys = new Set();
+    const spellHeldSources = new Set();
     const controller = createControllerInput({ onAction(action) {
       if (!cameraSystem.isReady) {
         if (window.__mfWorldReady) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true }));
@@ -1490,9 +1493,10 @@
         else if (psionicSystem.isRegulating) psionicSystem.cancelRegulation();
         return;
       }
-      if(action==='cast'){spellcasting.press();return;}
-      if(action==='spellNext'){const names=['alpha','beta','gamma'];spellcasting.select(names[(names.indexOf(spellcasting.selected)+1)%3]);return;}
-      const code = { casting: 'KeyF', regulate: 'KeyR' }[action];
+      if(action==='cast'){spellHeldSources.add('controller');spellcasting.press();return;}
+      if(action==='spellNext'){spellcasting.cycle(1);return;}
+      if(action==='casting'){spellcasting.toggleAiming();return;}
+      const code = { regulate: 'KeyR' }[action];
       if (code) {
         window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code.slice(3).toLowerCase(), bubbles: true, cancelable: true }));
         window.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
@@ -2401,20 +2405,24 @@
     }
     const psychicProjectiles=createPsychicProjectiles({scene,getAim:getSpellAim,
       getSurfaces:()=>monsterSystem.damageSurfaces,
-      spendPsi:cost=>monsterSystem.isPresent&&psionicSystem.spendPsi(cost),
-      canFire:()=>monsterSystem.isPresent&&psionicSystem.isCritical&&!psionicSystem.isRegulating,
+      spendPsi:cost=>psionicSystem.spendPsi(cost),
+      canFire:()=>psionicSystem.isCritical&&!psionicSystem.isRegulating,
       getBlockerDistance:(ray,distance,radius)=>colliderSystem.projectileBlockerDistance(ray,distance,radius),
       onImpact:(point,direction,kind,power)=>{if(monsterSystem.applyPsychicDamage([{point,direction,kind,power}]))monsterHealthTimer=3;},
       onBetaImpacts:hits=>{if(monsterSystem.applyPsychicDamage(hits))monsterHealthTimer=3;}
     });
-    const spellcasting=createSpellcasting({gamma:psiLightning,projectiles:psychicProjectiles,psi:psionicSystem,cameraSystem,hasMonster:()=>monsterSystem.isPresent,onHint:text=>{document.getElementById('hint').textContent=text;}});
+    const spellcasting=createSpellcasting({gamma:psiLightning,projectiles:psychicProjectiles,psi:psionicSystem,cameraSystem,onCast:()=>monsterSystem.summonForMagic(),onHint:text=>{document.getElementById('hint').textContent=text;}});
     addEventListener('keydown',e=>{
       if(!['KeyF','Space','Digit1','Digit2','Digit3'].includes(e.code)||e.repeat||!gameplayActive()||deathActive||document.getElementById('devConsole').style.display==='block')return;
       e.preventDefault();
-      if(e.code==='KeyF')spellcasting.toggleAiming();
-      else if(e.code==='Space')spellcasting.press();
+      if(e.code==='KeyF'){spellHeldSources.clear();spellcasting.toggleAiming();}
+      else if(e.code==='Space'){spellHeldSources.add('keyboard');spellcasting.press();}
       else spellcasting.select({Digit1:'alpha',Digit2:'beta',Digit3:'gamma'}[e.code]);
     });
+    addEventListener('keydown',e=>{if(e.code==='Escape'){spellHeldSources.clear();spellcasting.cancel();}});
+    const spellInputReady=()=>document.hasFocus()&&cameraSystem.isReady&&window.__mfWorldReady&&!deathActive&&!document.getElementById('mfModal')&&document.getElementById('devConsole').style.display!=='block';
+    const spellMouse=bindSpellMouse({canvas,casting:spellcasting,cameraSystem,canInteract:spellInputReady,onHeldChange:held=>{if(held)spellHeldSources.add('mouse');else spellHeldSources.delete('mouse');},canRelease:()=>!spellHeldSources.size});
+    const spellHud=createSpellHud(document.getElementById('spellHud'));
     let testSpawnBusy=false;
     addEventListener('keydown',async e=>{
       if(e.code!=='KeyQ'||e.repeat||testSpawnBusy||deathActive||!window.__mfWorldReady||document.getElementById('mfModal')||document.getElementById('devConsole').style.display==='block')return;
@@ -2423,8 +2431,8 @@
       catch(error){console.error('[monster] Test spawn failed:',error);document.getElementById('hint').textContent='Monster could not load. Press Q to retry.';}
       finally{testSpawnBusy=false;}
     });
-    addEventListener('keyup',e=>{if(e.code==='Space')spellcasting.release();});
-    addEventListener('blur',()=>{spellcasting.cancel();psychicProjectiles.reset();});
+    addEventListener('keyup',e=>{if(e.code==='Space'){spellHeldSources.delete('keyboard');if(!spellHeldSources.size)spellcasting.release();}});
+    addEventListener('blur',()=>{spellHeldSources.clear();spellcasting.cancel();psychicProjectiles.reset();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){spellcasting.cancel();psychicProjectiles.reset();}});
 
     /* =========================
@@ -3211,12 +3219,12 @@
 	      waterMonsterSystem.update(dt, gameplayActive() && !deathActive && window.__mfWorldReady && !document.getElementById('mfModal'));
 	      updateShorelineMist(dt);
 
-	      psiLightning.update(dt, gameplayActive() && !deathActive && monsterSystem.isPresent);
+	      psiLightning.update(dt, spellInputReady() && (gameplayActive() || spellcasting.isAiming));
       spellFrame++;
-      if(controller.state.connected&&!controller.state.castHeld)spellcasting.release();
-      spellcasting.update(dt, gameplayActive() && !deathActive && window.__mfWorldReady && !document.getElementById('mfModal') && document.getElementById('devConsole').style.display!=='block');
+      if(controller.state.connected){if(controller.state.castHeld)spellHeldSources.add('controller');else{spellHeldSources.delete('controller');if(!spellHeldSources.size)spellcasting.release();}}
+      spellcasting.update(dt, spellInputReady() && (gameplayActive() || spellcasting.isAiming));
       document.getElementById('spellHud').style.display=document.getElementById('devConsole').style.display==='block'?'none':'block';
-      document.getElementById('spellHud').textContent=`${spellcasting.isAiming?'AIMING':'F to aim'} · ${spellcasting.selected.toUpperCase()} · 1 Alpha ${formatPercent(SPELL_CONFIG.alpha.psiCost)} / 2 Beta ${formatPercent(SPELL_CONFIG.beta.psiCost)} per ${SPELL_CONFIG.beta.drainIntervalSeconds}s / 3 Gamma ${formatPercent(SPELL_CONFIG.gamma.psiCost)}`;
+      spellHud.update({selected:spellcasting.selected,isAiming:spellcasting.isAiming,isCritical:psionicSystem.isCritical,criticality:psionicSystem.criticality});
       document.getElementById('spellReticle').style.display=spellcasting.isAiming?'block':'none';
       const cooldownEl = document.getElementById('psiCooldown');
       cooldownEl.style.display = psiLightning.cooldownRemaining > 0 && !deathActive ? 'block' : 'none';

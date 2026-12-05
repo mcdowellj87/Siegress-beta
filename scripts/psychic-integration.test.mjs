@@ -17,10 +17,10 @@ test('Alpha costs one quarter Gamma; Beta costs one sixteenth, with exact exhaus
  p.setCriticality(.6);for(let i=0;i<1;i++)assert(p.spendPsi(SPELL_COSTS.beta));assert(!p.spendPsi(SPELL_COSTS.beta));assert(Math.abs(p.criticality-.575)<1e-9);
  p.setCriticality(.6);assert(p.spendPsi(SPELL_COSTS.alpha));assert(Math.abs(p.criticality-.5)<1e-9);p.toggleGodMode();assert(p.spendPsi(.9));assert.equal(p.criticality,.6);
 });
-test('F aiming, spell selection and Space fire work without direct shortcuts; release cancels Beta',()=>{
+test('left-click casting enters with default Beta; release cancels its stream',()=>{
  let view='third',gammaAiming=false,alpha=0,starts=0,stops=0,casts=0;const gamma={get isAiming(){return gammaAiming;},isCasting:false,toggleAiming(){gammaAiming=!gammaAiming;return gammaAiming;},cancel(){gammaAiming=false;},cast(){casts++;return true;}};
  const spells=createSpellcasting({gamma,psi:{isRegulating:false,isCritical:true},cameraSystem:{get viewMode(){return view;},setViewMode(v){view=v;}},projectiles:{castAlpha(){alpha++;return true;},startBeta(){starts++;},stopBeta(){stops++;},update(){}}});
- spells.press();assert.equal(casts,0);spells.release();spells.toggleAiming();spells.select('alpha');spells.press();assert.equal(alpha,1);spells.release();spells.select('beta');spells.press();spells.update(.02,true);spells.update(.02,true);assert.equal(starts,1);spells.release();const stopped=stops;spells.update(.02,true);assert.equal(stops,stopped);spells.update(.02,false);assert(!spells.isAiming);assert.equal(view,'third');
+ assert.equal(spells.selected,'beta');assert(spells.press());assert(spells.isAiming);spells.update(.02,true);assert.equal(starts,1);spells.release();spells.select('alpha');spells.press();assert.equal(alpha,1);spells.release();spells.select('beta');spells.press();spells.update(.02,true);spells.update(.02,true);assert.equal(starts,2);spells.release();const stopped=stops;spells.update(.02,true);assert.equal(stops,stopped);spells.update(.02,false);assert(!spells.isAiming);assert.equal(view,'third');
 });
 test('Beta charges by half-second firing time rather than projectile count, and respects cover',()=>{
  for(const blocked of [false,true]){
@@ -111,17 +111,17 @@ test('Alpha satellite-only visible contact lands even when the central sphere mi
  const centerRay=new T.Ray(new T.Vector3(0,0,1),new T.Vector3(0,0,-1));assert.equal(surface.raycastSegment(centerRay,2,null,ALPHA_CORE_RADIUS),null);
  orb.root.position.z=1;const result=moveOrbCluster(orb,new T.Vector3(0,0,-12),.2,[surface],()=>Infinity,'satellite-test');assert(result?.hit);assert(Math.abs(result.hit.point.z)<1e-8);surface.dispose();orb.dispose();
 });
-test('Alpha has one-half Gamma damage and a half-second launch cadence at one-quarter price',async()=>{
- const {ALPHA_STRIKE_DAMAGE,GAMMA_STRIKE_DAMAGE}=await import('../src/damage/monsterDamage.js');assert.equal(ALPHA_STRIKE_DAMAGE,GAMMA_STRIKE_DAMAGE/2);assert.equal(SPELL_COSTS.alpha,SPELL_COSTS.gamma/4);
+test('Alpha deals 40% damage and a half-second launch cadence at one-quarter price',async()=>{
+ const {ALPHA_STRIKE_DAMAGE,GAMMA_STRIKE_DAMAGE}=await import('../src/damage/monsterDamage.js');assert.equal(ALPHA_STRIKE_DAMAGE,.4);assert.equal(SPELL_COSTS.alpha,SPELL_COSTS.gamma/4);
  const f=damage=>evaluateMonsterDamage([{area:100,remainingArea:99,anatomy:{parts:{}}}],null,0,damage);
- assert.equal(f(ALPHA_STRIKE_DAMAGE).integrity,.75);assert(!f(3*ALPHA_STRIKE_DAMAGE).dead);assert(f(4*ALPHA_STRIKE_DAMAGE).dead);assert(f(GAMMA_STRIKE_DAMAGE+2*ALPHA_STRIKE_DAMAGE).dead);
+ assert.ok(Math.abs(f(ALPHA_STRIKE_DAMAGE).integrity-.6)<1e-9);assert(!f(2*ALPHA_STRIKE_DAMAGE).dead);assert(f(3*ALPHA_STRIKE_DAMAGE).dead);assert(f(GAMMA_STRIKE_DAMAGE+2*ALPHA_STRIKE_DAMAGE).dead);
  let spent=0;const system=createPsychicProjectiles({scene:new T.Scene(),getAim:()=>({start:new T.Vector3(0,1,0),direction:new T.Vector3(0,0,-1)}),spendPsi:cost=>{spent+=cost;return true;},getSurfaces:()=>[],onImpact(){},onBetaImpacts(){}});
  assert(system.castAlpha());assert(!system.castAlpha());system.update(.49,true);assert(!system.castAlpha());system.update(.01,true);assert(system.castAlpha());assert.equal(spent,.2);system.reset();
 });
 test('Alpha blows off a coherent painted piece and restores its strike damage on reset',()=>{
  const scene=new T.Scene(),root=new T.Group(),model=new T.Group();model.add(new T.Mesh(new T.PlaneGeometry(2,2,20,20),new T.MeshBasicMaterial()));root.add(model);scene.add(root);root.updateMatrixWorld(true);
  const damage=createMonsterDamage({root,model,scene,camera:new T.PerspectiveCamera()});const before=scene.children.length;const result=damage.applyHits([{kind:'alpha',point:new T.Vector3(),direction:new T.Vector3(0,0,-1),power:1}]);
- assert(result.removed>0);assert.equal(damage.state.integrity,.75);assert(!damage.state.dead);assert(scene.children.length>before,'ejected painted chunk is present');damage.reset();assert.equal(damage.state.integrity,1);assert.equal(damage.state.lostFraction,0);damage.dispose();
+ assert(result.removed>0);assert.ok(Math.abs(damage.state.integrity-.6)<1e-9);assert(!damage.state.dead);assert(scene.children.length>before,'ejected painted chunk is present');damage.reset();assert.equal(damage.state.integrity,1);assert.equal(damage.state.lostFraction,0);damage.dispose();
 });
 test('Cherenkov interiors stay hidden on intact meshes, open behind wounds, and reset with the target',async()=>{
  const {blueInterior,setBlueInteriorVisible,ENERGY_BLUE}=await import('../src/damage/blue-energy.js');
@@ -129,14 +129,14 @@ test('Cherenkov interiors stay hidden on intact meshes, open behind wounds, and 
  assert.equal(shader.uniforms.cherenkovInterior.value,0);setBlueInteriorVisible(mat,true);assert.equal(shader.uniforms.cherenkovInterior.value,1);assert.equal(shader.uniforms.cherenkovBlue.value.getHex(),ENERGY_BLUE);assert(shader.fragmentShader.includes('!gl_FrontFacing'));assert(shader.fragmentShader.indexOf('vec4(cherenkovBlue, opacity)')<shader.fragmentShader.indexOf('#include <tonemapping_fragment>'));
  const scene=new T.Scene(),mesh=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial());scene.add(mesh);mesh.updateMatrixWorld(true);const surface=createTriangleSurface(mesh);assert.equal(surface.mesh.material.userData.cherenkovInterior.value,0);surface.damage([{p:new T.Vector3(),r:2}],new T.PerspectiveCamera());assert.equal(surface.mesh.material.userData.cherenkovInterior.value,1);surface.reset();assert.equal(surface.mesh.material.userData.cherenkovInterior.value,0);surface.dispose();mat.dispose();
 });
-test('casting requires a living present monster, auto-exits below critical, and Q-style aiming is idempotent',()=>{
- const p=psi();p.setCriticality(.6);let present=false,view='third',gammaAiming=false,alpha=0,betaStarts=0;const updates=[];
+test('energy alone gates casting, empty scenes allow spells, and entry is idempotent',()=>{
+ const p=psi();p.setCriticality(.6);let view='third',gammaAiming=false,alpha=0,betaStarts=0;
  const gamma={get isAiming(){return gammaAiming;},isCasting:false,toggleAiming(){gammaAiming=true;view='first';return true;},cancel(){if(gammaAiming)view='third';gammaAiming=false;},cast(){return true;}};
- const spells=createSpellcasting({gamma,psi:p,hasMonster:()=>present,cameraSystem:{get viewMode(){return view;},setViewMode(v){view=v;}},projectiles:{castAlpha(){alpha++;return p.spendPsi(SPELL_COSTS.alpha);},startBeta(){betaStarts++;},stopBeta(){},update(_dt,active){updates.push(active);}}});
- for(const kind of ['alpha','beta','gamma']){spells.select(kind);assert.equal(spells.toggleAiming(),false);spells.press();spells.update(.02,true);assert(!spells.isAiming);}assert.equal(alpha+betaStarts,0);
- present=true;spells.select('alpha');assert(spells.ensureAiming());assert(spells.ensureAiming());assert.equal(view,'first');spells.press();assert.equal(alpha,1);assert(!spells.isAiming,'Alpha spending below 60% immediately closes aiming');assert.equal(view,'third');spells.update(.02,true);assert.equal(updates.at(-1),true,'launched spell finishes after psi expenditure');
- p.setCriticality(.6);spells.select('beta');assert(spells.ensureAiming());spells.press();spells.update(.02,true);assert.equal(betaStarts,1);present=false;spells.update(.02,true);assert(!spells.isAiming);assert.equal(updates.at(-1),false);assert.equal(view,'third');
- present=true;p.setCriticality(.599);assert.equal(spells.ensureAiming(),false);assert.equal(view,'third');
+ const spells=createSpellcasting({gamma,psi:p,cameraSystem:{get viewMode(){return view;},setViewMode(v){view=v;}},projectiles:{castAlpha(){alpha++;return p.spendPsi(SPELL_COSTS.alpha);},startBeta(){betaStarts++;},stopBeta(){},update(){}}});
+ assert(spells.press());spells.update(.02,true);assert.equal(betaStarts,1);assert.equal(view,'first');spells.release();spells.cancel();
+ spells.select('alpha');assert(spells.ensureAiming());assert(spells.ensureAiming());spells.press();assert.equal(alpha,1);assert(!spells.isAiming);assert.equal(view,'third');
+ p.setCriticality(.599);const selected=spells.selected;assert.equal(spells.cycle(1),true);assert.equal(spells.selected,'beta');assert.equal(spells.press(),false);
+ p.setCriticality(.6);spells.select('alpha');assert(spells.cycle(1));assert.equal(spells.selected,'beta');assert.equal(view,'first');assert(spells.cycle(-1));assert.equal(spells.selected,'alpha');
 });
 test('real Beta projectiles retain their spell identity through the shared damage path',()=>{
  const scene=new T.Scene(),root=new T.Group(),model=new T.Group();model.add(new T.Mesh(new T.PlaneGeometry(2,2,40,40),new T.MeshBasicMaterial()));root.add(model);scene.add(root);root.updateMatrixWorld(true);
@@ -160,4 +160,12 @@ test('spell stats and HUD costs are sourced independently from the JSON balance 
 test('spell JSON rejects missing or invalid stats and accepts zero starting psi',async()=>{
  const {SPELL_CONFIG,validateSpellConfig}=await import('../src/config/spells.js');const copy=()=>JSON.parse(JSON.stringify(SPELL_CONFIG));
  let c=copy();c.beta.shotsPerSecond=0;assert.throws(()=>validateSpellConfig(c),/beta.shotsPerSecond/);c=copy();delete c.alpha.damageRadius;assert.throws(()=>validateSpellConfig(c),/alpha.damageRadius/);c=copy();c.gamma.psiCost=40;assert.throws(()=>validateSpellConfig(c),/fraction/);c=copy();c.casting.startingPsi=0;assert.doesNotThrow(()=>validateSpellConfig(c));
+});
+
+test('successful casts summon, selection and failed casts do not',()=>{
+ let summons=0,starts=0,accept=true;const p=psi();p.setCriticality(.8);
+ const spells=createSpellcasting({psi:p,cameraSystem:{viewMode:'third',setViewMode(){}},gamma:{isAiming:false,isCasting:false,cancel(){},toggleAiming(){return true;},cast(){return accept;}},projectiles:{stopBeta(){},startBeta(){starts++;},castAlpha(){return accept;},update(){}},onCast(){summons++;}});
+ spells.cycle(-1);assert.equal(summons,0);spells.press();assert.equal(summons,1);accept=false;spells.press();assert.equal(summons,1);
+ spells.select('beta');spells.press();spells.update(.1,true);spells.update(.1,true);assert.equal(starts,1);assert.equal(summons,2);
+ p.setCriticality(.2);spells.press();assert.equal(summons,2);
 });

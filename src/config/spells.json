@@ -10,7 +10,7 @@
   },
   "alpha": {
     "psiCost": 0.1,
-    "damageFraction": 0.25,
+    "damageFraction": 0.4,
     "damageRadius": 0.12,
     "cooldownSeconds": 0.5,
     "projectileSpeed": 12,

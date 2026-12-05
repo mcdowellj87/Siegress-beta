@@ -4,7 +4,7 @@ Run with Node.js 22.12+ (`npm ci`, then `npm run dev -- --port 5187`).
 
 ## Psychic strikes
 
-A living loaded monster and at least 60% psi are required to enter aiming mode or fire any spell. Casting mode closes immediately if either condition stops being true. Beta stops emitting as soon as psi drops below this threshold. F enters/leaves aiming mode. Select Alpha, Beta, or Gamma with 1, 2, or 3; Space fires the selected spell. Hold Space for Beta. There are no direct spell shortcuts. Press Q to restore and spawn a fresh Muffin Man about six meters ahead on nearby dry ground for testing, and automatically enter casting mode when psi is critical.
+At least 60% psi is required to enter spell mode or cast. Beta is selected by default. Left-click enters spell mode and casts; hold the button to stream Beta. Scroll up or down to enter spell mode and cycle Alpha, Beta, and Gamma. The HUD highlights the selected spell and shows readiness and energy costs. F toggles between casting mode and normal movement; entering still requires ready psi. Space and 1/2/3 remain alternate casting/selection controls. Casting stops when psi falls below the threshold. Press Q to restore and spawn a fresh Muffin Man for testing.
 
 - Alpha: fractal Cherenkov orb; 10% psi per launch, 0.5-second cooldown, 0.12-radius localized chunk. Each ordinary damaging hit contributes 25% lethal damage (one-half of Gamma). All 21 solid orbs participate in collision.
 - Beta: cone-spread 3D chevrons, 10 per second with an 8-meter maximum range; 2.5% psi per 500 ms of cumulative held firing, 0.07 puncture radius. Firing stops when psi is insufficient.
@@ -23,3 +23,5 @@ Edit `src/config/spells.json` to tune spell costs, damage, radii, range, project
 Psi/damage fractions use 0–1 (`0.10` means 10%). Times are seconds; range, speed and radii use game world units except Gamma's existing scaled `maxRangeMeters`. Beta's `psiCost` is charged once per `drainIntervalSeconds`, not per projectile. `damageFraction` is damage per ordinary connected strike; Beta instead uses `surfaceLossToKill`.
 
 The local development server reloads when the JSON changes. Rebuild browser/desktop distributions after edits intended for those builds. The HUD reads the same JSON. Invalid values are reported at startup.
+
+Spell selection remains available while sprinting and recharging, including Shift-wheel scrolling. Successful casting summons Muffin Man only when absent or farther than 50 meters away. A nearby living monster keeps its position and damage; bringing a distant monster back preserves its damage. Death blocks summons for 30 seconds; expiration alone does not respawn him. Regulation also respects that cooldown.

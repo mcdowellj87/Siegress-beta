@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { createBlackPrism } from './prism.js';
 
+// Set true to use the rectangular prism even when player.glb exists.
+export const HIDE_PLAYER_GLB = true;
+
 export const PLAYER_MODEL_URL = './assets/player/player.glb';
 
 export function createPlayerAvatarSystem({ scene, loader, playerCapsuleH, playerRadius,
-  defaultCharacterRadius, getObscurePlayerModel = () => false }) {
+  defaultCharacterRadius, getObscurePlayerModel = () => false,
+  hidePlayerGlb = HIDE_PLAYER_GLB }) {
   const height = (playerCapsuleH + 2 * playerRadius) * 0.03 * (2 / 3);
   const root = new THREE.Group();
   root.name = 'Player';
@@ -32,7 +36,7 @@ export function createPlayerAvatarSystem({ scene, loader, playerCapsuleH, player
 
   async function loadModel() {
     ensureReady();
-    if (model) return root;
+    if (hidePlayerGlb || model) return root;
     if (pendingLoad) return pendingLoad;
     pendingLoad = (async () => {
       const asset = await loader.loadAsync(PLAYER_MODEL_URL);
